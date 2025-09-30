@@ -1,0 +1,248 @@
+# CodeWhisperer pre block. Keep at the top of this file.
+[[ -f "${HOME}/Library/Application Support/codewhisperer/shell/zshrc.pre.zsh" ]] && builtin source "${HOME}/Library/Application Support/codewhisperer/shell/zshrc.pre.zsh"
+
+# ====== PERFORMANCE OPTIMIZATION ======
+# Cache expensive commands
+if [[ ! -f ~/.zsh_cache ]]; then
+  mkdir -p ~/.zsh_cache
+  echo "export BREW_PREFIX=$(brew --prefix)" > ~/.zsh_cache/brew_cache.zsh
+  echo "export FZF_BASE=$(brew --prefix fzf)" >> ~/.zsh_cache/brew_cache.zsh
+  echo "export QT5_PATH=$(brew --prefix qt@5)/bin" >> ~/.zsh_cache/brew_cache.zsh
+fi
+source ~/.zsh_cache/brew_cache.zsh
+
+# Manpager
+export MANPAGER='nvim +Man!'
+
+# API
+### Security Note: Consider loading sensitive keys like API keys from a more secure location
+### or an environment management tool (e.g., direnv, 1Password CLI, etc.)
+### rather than directly in your .zshrc if this file is shared or version controlled.
+export GEMINI_API_KEY="AIzaSyBtRn1VVDM3n33SyotqlBy4TcRHw2o4d3c"
+
+# ====== PATH MANAGEMENT ======
+# Using arrays for better PATH management
+typeset -U path
+path=(
+  "$HOME/.local/scripts/pdf-reader"
+  "$HOME/.cargo/bin"
+  "$HOME/.rbenv/bin" ### rbenv path for the rbenv command itself
+  "$QT5_PATH"
+  "/usr/local/opt/llvm/bin"
+  # "/usr/local/opt/python@3.11/bin" ### Pyenv Fix: Commented out. pyenv will manage Python paths.
+  "/usr/local/sbin"
+  "$HOME/my_luarocks/bin"
+  "$HOME/.local/share/nvim/mason/bin"
+  "$HOME/.local/bin"
+  ### Note on Node path: You have NVM lazy loading further down.
+  ### This path for 'n' (another Node manager) might be redundant or conflict
+  ### with NVM's managed versions once NVM is activated. Consider relying solely on NVM.
+  "/usr/local/n/versions/node/20.18.0/bin"
+  "$HOME/.local/scripts"
+  $path # System paths are typically appended here or handled by default Zsh behavior
+)
+export PATH
+
+
+# ====== Movies Scripts ======
+# YouTube search and stream with mpv
+source ~/.local/scripts/youtube-tools.sh
+
+# ====== LUA CONFIGURATION ======
+# Set PATH for LuaRocks
+export LUA_PATH="$HOME/my_luarocks/share/lua/5.1/?.lua;$HOME/my_luarocks/share/lua/5.1/?/init.lua;$LUA_PATH"
+export LUA_CPATH="$HOME/my_luarocks/lib/lua/5.1/?.so;$LUA_CPATH"
+
+# ====== COMPILER FLAGS ======
+# Export LDFLAGS and CPPFLAGS for DAP (debugging)
+export LDFLAGS="-L/usr/local/opt/llvm/lib"
+export CPPFLAGS="-I/usr/local/opt/llvm/include"
+
+# ====== TOOL INITIALIZATION ======
+# Initialize zoxide (modern alternative to cd)
+if command -v zoxide &>/dev/null; then
+  eval "$(zoxide init --cmd cd zsh)"
+fi
+
+### Pyenv Fix: Initialize pyenv core and then pyenv-virtualenv
+# This ensures pyenv shims are correctly added to PATH.
+if command -v pyenv &>/dev/null; then
+  eval "$(pyenv init -)"          # Initialize pyenv (adds shims to PATH)
+  eval "$(pyenv virtualenv-init -)" # Initialize pyenv-virtualenv plugin
+fi
+
+# Initialize rbenv
+# rbenv init should be after pyenv init if you want its shims to have higher precedence for Ruby,
+# but generally, they manage different command sets so order between them is less critical than
+# ensuring each 'init -' is run correctly.
+if command -v rbenv &>/dev/null; then
+  eval "$(rbenv init -)"
+fi
+
+# Initialize starship prompt (often best done after other tool inits)
+if command -v starship &>/dev/null; then
+  eval "$(starship init zsh)"
+fi
+
+# Initialize FZF
+[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+
+# ====== ZSH OPTIONS ======
+# Zsh history settings
+HISTFILE=~/.zsh_history
+HISTSIZE=100000
+SAVEHIST=100000
+setopt EXTENDED_HISTORY
+setopt SHARE_HISTORY
+setopt HIST_IGNORE_ALL_DUPS
+setopt HIST_SAVE_NO_DUPS
+setopt HIST_IGNORE_SPACE
+setopt HIST_VERIFY
+
+# Directory navigation options
+setopt AUTO_CD            # Change directory without typing cd
+setopt AUTO_PUSHD           # Push the current directory onto the stack
+setopt PUSHD_IGNORE_DUPS    # Do not store duplicates in the stack
+setopt PUSHD_SILENT         # Do not print directory stack
+
+# Hyphen-insensitive completion
+HYPHEN_INSENSITIVE="true"
+
+# ====== COMPLETION SYSTEM ======
+# Enable command auto-completion
+autoload -Uz compinit
+# Check if zcompdump is older than 24 hours or doesn't exist, then re-generate.
+if [[ -n ${ZDOTDIR:-~}/.zcompdump(#qN.mh+24) ]]; then
+  compinit -i -d "${ZDOTDIR:-~}/.zcompdump-$ZSH_VERSION"
+else
+  compinit -C -i -d "${ZDOTDIR:-~}/.zcompdump-$ZSH_VERSION"
+fi
+### Pyenv Fix: Removed redundant autoload/compinit call that was here.
+
+# Improved completion settings
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' verbose yes
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+
+# Add keybindings for completion menu navigation
+bindkey '^N' menu-complete        # Ctrl+N to move to next completion
+bindkey '^P' reverse-menu-complete  # Ctrl+P to move to previous completion
+# bindkey '^M' accept-line          # Enter to accept completion (usually default)
+bindkey -r '^L'
+# ====== PLUGINS ======
+# Load plugins if they exist
+[[ -f ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]] && \
+  source ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+
+# Load syntax highlighting last
+[[ -f ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && \
+  source ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# Configure zsh-autosuggestions
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#798498,dim'
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_USE_ASYNC=1
+
+# ====== TERMINAL SETTINGS ======
+# Terminal configuration
+export TERM='xterm-256color'
+export EDITOR='nvim'
+
+# ====== NVM LAZY LOADING ======
+export NVM_DIR="$HOME/.nvm"
+# Define nvm and node-related functions for lazy loading
+lazy_load_nvm() {
+  [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+  [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+}
+
+# Create lazy-loaded commands
+for cmd in nvm node npm npx yarn pnpm; do
+  eval "${cmd}() {
+    unset -f ${cmd}
+    lazy_load_nvm
+    ${cmd} \"\$@\"
+  }"
+done
+
+# ====== UTILITY FUNCTIONS ======
+# Open files in nvim with error handling
+openfile() {
+  local file
+  if [ ! -d ~/developer ]; then
+    echo "Error: ~/developer directory not found"
+    return 1
+  fi
+  file=$(find ~/developer -type f 2>/dev/null | fzf)
+  [ -n "$file" ] && nvim "$file"
+}
+
+# ====== ALIASES ======
+# Common commands
+alias c="clear"
+alias e="exit"
+alias grep='grep --color=auto'
+alias y='yazi'
+
+# GitGud
+alias configgit='nvim ~/.gitconfig'
+alias gs='git status'
+alias gc='git commit'
+
+
+# Safety aliases
+alias rm='rm -i'
+alias cp='cp -i'
+alias mv='mv -i'
+
+# System utilities
+alias update="~/update_tools.sh"
+alias weather='curl wttr.in/Stockholm'
+alias starwars='telnet towel.blinkenlights.nl'
+
+# Navigation
+alias home='cd ~'
+alias back='cd ..'
+alias mynvim='cd ~/.config/nvim'
+alias ls='lsd'
+
+# FZF enhanced commands (consolidated)
+alias ff='fzf --preview "bat --color=always {}"'
+alias fv='nvim $(fzf --preview="bat --color=always {}")'
+alias fcd='cd $(find . -type d | fzf)'
+alias fh='history 1 | fzf'
+alias fd='dirs -v | fzf +m --preview "ls -la {}"'
+
+# Configuration shortcuts
+alias configyazi='$EDITOR ~/.config/yazi/'
+alias configtmux='$EDITOR ~/.tmux.conf'
+alias configzsh='$EDITOR ~/.zshrc'
+alias configstarship='$EDITOR ~/.config/starship.toml'
+alias sourcezsh='source ~/.zshrc'
+
+# Application aliases
+alias ghost="ghostty"
+alias gpu="code --disable-gpu"
+alias blender_chrome='open -a "Google Chrome" --args --disable_direct_composition=1'
+alias tmux='tmux -u'
+alias mux='tmuxinator'
+
+# ====== KEYBINDINGS ======
+# Use emacs key bindings
+bindkey -e
+# Use vi key bindings
+# bindkey -v
+
+# Add tmux-sessionizer alias
+if command -v tmux-sessionizer &>/dev/null; then
+  alias session="tmux-sessionizer"
+  # Or you could use a shorter alias like:
+  # alias ts="tmux-sessionizer"
+fi
+
+# CodeWhisperer post block. Keep at the bottom of this file.
+[[ -f "${HOME}/Library/Application Support/codewhisperer/shell/zshrc.post.zsh" ]] && builtin source "${HOME}/Library/Application Support/codewhisperer/shell/zshrc.post.zsh"
